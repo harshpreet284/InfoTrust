@@ -1,6 +1,7 @@
 import { Navigate, Outlet } from 'react-router-dom';
 import { useAuth } from './AuthProvider';
 import { LoadingIndicator } from '../ui/LoadingIndicator';
+import { ROUTES } from '../../lib/routes';
 
 interface RoleGuardProps {
   allowedRoles: string[];
@@ -18,7 +19,7 @@ export function RoleGuard({ allowedRoles }: RoleGuardProps) {
   }
 
   if (!currentUser || !allowedRoles.includes(currentUser.role)) {
-    return <Navigate to="/" replace />;
+    return <Navigate to={ROUTES.DASHBOARD} replace />;
   }
 
   return <Outlet />;

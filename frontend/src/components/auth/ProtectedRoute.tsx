@@ -2,6 +2,7 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from './AuthProvider';
 import { LoadingIndicator } from '../ui/LoadingIndicator';
 import { LogoutButton } from './LogoutButton';
+import { ROUTES } from '../../lib/routes';
 
 export function ProtectedRoute() {
   const location = useLocation();
@@ -16,7 +17,7 @@ export function ProtectedRoute() {
   }
 
   if (!isAuthenticated) {
-    return <Navigate to="/login" replace state={{ from: location }} />;
+    return <Navigate to={ROUTES.LOGIN} replace state={{ from: location }} />;
   }
 
   return (

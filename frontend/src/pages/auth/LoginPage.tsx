@@ -12,6 +12,7 @@ import type { LoginFormValues } from '../../schemas/auth.schema';
 import { authService } from '../../services/auth.service';
 import { tokenStorage } from '../../lib/token-storage';
 import { useAuth } from '../../components/auth/AuthProvider';
+import { resolvePostAuthRedirect } from '../../lib/routes';
 
 export function LoginPage() {
   const location = useLocation();
@@ -40,7 +41,7 @@ export function LoginPage() {
       setAuthenticatedUser(response.data.user);
 
       // Redirect to the originally requested URL or dashboard
-      const from = location.state?.from?.pathname || '/';
+      const from = resolvePostAuthRedirect(location.state);
       navigate(from, { replace: true });
     } catch (error) {
       if (isAxiosError(error)) {
