@@ -1,25 +1,273 @@
 @import 'tailwindcss';
 
-@theme {
-  --color-primary-50: #eff6ff;
-  --color-primary-100: #dbeafe;
-  --color-primary-500: #3b82f6;
-  --color-primary-600: #2563eb;
-  --color-primary-700: #1d4ed8;
-  --color-primary-800: #1e40af;
-  --color-primary-900: #1e3a8a;
+/* ==========================================================================
+ * InfoTrust Design System — "Evidence & Ink"
+ * Centralized semantic tokens compatible with Tailwind CSS v4, shadcn/ui,
+ * TweakCN theme exports, and future dark mode via `.dark` overrides.
+ * ========================================================================== */
 
-  --color-brand-light: #f8fafc;
-  --color-brand-dark: #0f172a;
+:root {
+  /* Core brand primitives (Evidence & Ink) */
+  --brand-petrol: #193a45;
+  --brand-teal: #286b70;
+  --brand-sage: #78a6a0;
+  --brand-stone: #e8e2d5;
+  --brand-ivory: #f7f5ef;
+  --brand-charcoal: #202b2c;
+  --brand-slate: #687575;
+
+  /* Semantic surfaces & ink (shadcn/ui & TweakCN compatible) */
+  --background: #f7f5ef; /* Ivory */
+  --foreground: #202b2c; /* Charcoal */
+
+  --card: #ffffff;
+  --card-foreground: #202b2c;
+
+  --popover: #ffffff;
+  --popover-foreground: #202b2c;
+
+  --surface: #e8e2d5; /* Warm Stone */
+  --surface-foreground: #202b2c;
+
+  --primary: #193a45; /* Deep Petrol */
+  --primary-foreground: #f7f5ef;
+
+  --secondary: #286b70; /* Mineral Teal */
+  --secondary-foreground: #f7f5ef;
+
+  --accent: #78a6a0; /* Soft Sage */
+  --accent-foreground: #202b2c; /* Charcoal for AA contrast (5.38:1) */
+
+  --muted: #e8e2d5; /* Warm Stone */
+  --muted-foreground: #687575; /* Muted Slate (4.78:1 on #fff) */
+
+  --border: #d4cdc0;
+  --input: #c9c2b4;
+  --ring: #286b70; /* Mineral Teal focus indicator */
+
+  /* General semantic feedback states */
+  --success: #39765b;
+  --success-foreground: #ffffff;
+  --success-subtle: #ecf4f0;
+  --success-border: #b8d3c5;
+
+  --warning: #b78335;
+  --warning-foreground: #7d581f; /* Darker amber text for AA contrast */
+  --warning-subtle: #fbf4e7;
+  --warning-border: #e5cfa3;
+
+  --destructive: #a94f50;
+  --destructive-foreground: #ffffff;
+  --destructive-subtle: #f8ecec;
+  --destructive-border: #dfb5b6;
+
+  --info: #286b70;
+  --info-foreground: #ffffff;
+  --info-subtle: #e9f2f2;
+  --info-border: #b5d1d3;
+
+  /* Credibility verdict tokens (reserved strictly for analysis verdicts) */
+  --verdict-credible: #39765b;
+  --verdict-credible-foreground: #2a5944;
+  --verdict-credible-bg: #ecf4f0;
+  --verdict-credible-border: #b8d3c5;
+
+  --verdict-uncertain: #b78335;
+  --verdict-uncertain-foreground: #7d581f;
+  --verdict-uncertain-bg: #fbf4e7;
+  --verdict-uncertain-border: #e5cfa3;
+
+  --verdict-misinformation: #a94f50;
+  --verdict-misinformation-foreground: #82393a;
+  --verdict-misinformation-bg: #f8ecec;
+  --verdict-misinformation-border: #dfb5b6;
+
+  /* Analysis lifecycle status tokens */
+  --status-pending: #64748b;
+  --status-pending-foreground: #475569;
+  --status-pending-bg: #f1f5f9;
+  --status-pending-border: #cbd5e1;
+
+  --status-processing: #286b70;
+  --status-processing-foreground: #1d5054;
+  --status-processing-bg: #e9f2f2;
+  --status-processing-border: #b5d1d3;
+
+  --status-completed: #39765b;
+  --status-completed-foreground: #2a5944;
+  --status-completed-bg: #ecf4f0;
+  --status-completed-border: #b8d3c5;
+
+  --status-failed: #a94f50;
+  --status-failed-foreground: #82393a;
+  --status-failed-bg: #f8ecec;
+  --status-failed-border: #dfb5b6;
+
+  /* Typography */
+  --font-inter: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-code: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+
+  /* Border radius (restrained, analytical feel) */
+  --radius-token-sm: 0.25rem; /* 4px */
+  --radius-token-md: 0.375rem; /* 6px */
+  --radius-token-lg: 0.5rem; /* 8px */
+  --radius-token-xl: 0.75rem; /* 12px */
+  --radius: 0.5rem;
+
+  /* Elevation shadows (subtle, non-decorative) */
+  --shadow-token-xs: 0 1px 2px 0 rgb(32 43 44 / 0.04);
+  --shadow-token-sm: 0 1px 3px 0 rgb(32 43 44 / 0.06), 0 1px 2px -1px rgb(32 43 44 / 0.04);
+  --shadow-token-md: 0 4px 8px -2px rgb(32 43 44 / 0.08), 0 2px 4px -2px rgb(32 43 44 / 0.04);
+  --shadow-token-lg: 0 10px 20px -4px rgb(32 43 44 / 0.08), 0 4px 6px -4px rgb(32 43 44 / 0.04);
+}
+
+/* Future dark-mode placeholder hook — intentionally inactive until enabled */
+.dark {
+  color-scheme: dark;
+}
+
+@theme inline {
+  /* Semantic colour utilities */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-surface: var(--surface);
+  --color-surface-foreground: var(--surface-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* Brand palette scale (preserves existing primary-* utility usage in auth screens) */
+  --color-primary-50: #edf4f4;
+  --color-primary-100: #d6e6e6;
+  --color-primary-200: #b2cfcf;
+  --color-primary-300: #78a6a0;
+  --color-primary-400: #4c8686;
+  --color-primary-500: #286b70;
+  --color-primary-600: #193a45;
+  --color-primary-700: #143039;
+  --color-primary-800: #0f252c;
+  --color-primary-900: #0a1a1f;
+
+  --color-brand-light: var(--brand-ivory);
+  --color-brand-dark: var(--brand-petrol);
+  --color-brand-teal: var(--brand-teal);
+  --color-brand-sage: var(--brand-sage);
+  --color-brand-stone: var(--brand-stone);
+  --color-brand-charcoal: var(--brand-charcoal);
+  --color-brand-slate: var(--brand-slate);
+
+  /* Feedback states */
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-success-subtle: var(--success-subtle);
+  --color-success-border: var(--success-border);
+
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-warning-subtle: var(--warning-subtle);
+  --color-warning-border: var(--warning-border);
+
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-subtle: var(--destructive-subtle);
+  --color-destructive-border: var(--destructive-border);
+
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+  --color-info-subtle: var(--info-subtle);
+  --color-info-border: var(--info-border);
+
+  /* Credibility verdicts */
+  --color-verdict-credible: var(--verdict-credible);
+  --color-verdict-credible-foreground: var(--verdict-credible-foreground);
+  --color-verdict-credible-bg: var(--verdict-credible-bg);
+  --color-verdict-credible-border: var(--verdict-credible-border);
+
+  --color-verdict-uncertain: var(--verdict-uncertain);
+  --color-verdict-uncertain-foreground: var(--verdict-uncertain-foreground);
+  --color-verdict-uncertain-bg: var(--verdict-uncertain-bg);
+  --color-verdict-uncertain-border: var(--verdict-uncertain-border);
+
+  --color-verdict-misinformation: var(--verdict-misinformation);
+  --color-verdict-misinformation-foreground: var(--verdict-misinformation-foreground);
+  --color-verdict-misinformation-bg: var(--verdict-misinformation-bg);
+  --color-verdict-misinformation-border: var(--verdict-misinformation-border);
+
+  /* Analysis lifecycle statuses */
+  --color-status-pending: var(--status-pending);
+  --color-status-pending-foreground: var(--status-pending-foreground);
+  --color-status-pending-bg: var(--status-pending-bg);
+  --color-status-pending-border: var(--status-pending-border);
+
+  --color-status-processing: var(--status-processing);
+  --color-status-processing-foreground: var(--status-processing-foreground);
+  --color-status-processing-bg: var(--status-processing-bg);
+  --color-status-processing-border: var(--status-processing-border);
+
+  --color-status-completed: var(--status-completed);
+  --color-status-completed-foreground: var(--status-completed-foreground);
+  --color-status-completed-bg: var(--status-completed-bg);
+  --color-status-completed-border: var(--status-completed-border);
+
+  --color-status-failed: var(--status-failed);
+  --color-status-failed-foreground: var(--status-failed-foreground);
+  --color-status-failed-bg: var(--status-failed-bg);
+  --color-status-failed-border: var(--status-failed-border);
+
+  /* Typography */
+  --font-sans: var(--font-inter);
+  --font-mono: var(--font-code);
+
+  /* Radius */
+  --radius-sm: var(--radius-token-sm);
+  --radius-md: var(--radius-token-md);
+  --radius-lg: var(--radius-token-lg);
+  --radius-xl: var(--radius-token-xl);
+
+  /* Elevation shadows */
+  --shadow-xs: var(--shadow-token-xs);
+  --shadow-sm: var(--shadow-token-sm);
+  --shadow-md: var(--shadow-token-md);
+  --shadow-lg: var(--shadow-token-lg);
 }
 
 @layer base {
+  html {
+    color-scheme: light;
+    font-family: var(--font-inter);
+    background-color: var(--background);
+    color: var(--foreground);
+  }
+
   body {
-    @apply bg-slate-50 text-slate-900 antialiased;
-    font-family:
-      'Inter',
-      system-ui,
-      -apple-system,
-      sans-serif;
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-inter);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Consistent, accessible keyboard focus indicators */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: color-mix(in srgb, var(--accent) 35%, transparent);
+    color: var(--foreground);
   }
 }
