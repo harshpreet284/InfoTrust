@@ -16,8 +16,8 @@ export function Header({
   onOpenMobileMenu
 }: HeaderProps) {
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-border bg-card px-4 sm:px-6 lg:px-8">
-      <div className="flex items-center gap-3 min-w-0">
+    <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-2 border-b border-border bg-card px-3 sm:gap-4 sm:px-6 lg:px-8">
+      <div className="flex items-center gap-2 sm:gap-3 min-w-0">
         <button
           type="button"
           onClick={onOpenMobileMenu}
@@ -31,13 +31,14 @@ export function Header({
 
         <Link
           to={ROUTES.DASHBOARD}
-          className="rounded-md text-foreground lg:hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          aria-label="InfoTrust dashboard"
+          className="min-w-0 rounded-md text-foreground lg:hidden [&_span]:hidden min-[360px]:[&_span]:inline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           <Logo />
         </Link>
       </div>
 
-      <div className="flex items-center gap-3 shrink-0">
+      <div className="flex items-center gap-2 sm:gap-3 shrink-0">
         {userDisplayName && (
           <span className="hidden sm:inline-block max-w-48 truncate text-sm font-medium text-muted-foreground">
             {userDisplayName}

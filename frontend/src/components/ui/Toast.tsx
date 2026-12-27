@@ -121,7 +121,7 @@ export function Toast({ toast, onDismiss, onPause, onResume }: ToastProps) {
         onClick={() => onDismiss(toast.id)}
         aria-label="Dismiss notification"
         className={cn(
-          'inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground',
+          '-my-1 -mr-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground',
           'hover:bg-card/70 hover:text-foreground cursor-pointer',
           'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
         )}

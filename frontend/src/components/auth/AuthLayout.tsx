@@ -24,7 +24,7 @@ export function AuthLayout() {
       </div>
 
       {/* Form Side */}
-      <div className="flex-1 flex flex-col justify-center px-4 sm:px-6 lg:px-20 xl:px-24 bg-slate-50 lg:bg-white">
+      <div className="flex-1 flex flex-col justify-center px-4 py-8 sm:px-6 sm:py-12 lg:px-20 xl:px-24 bg-slate-50 lg:bg-white">
         {/* Mobile Logo */}
         <div className="lg:hidden mb-8 flex justify-center">
           <Logo />
