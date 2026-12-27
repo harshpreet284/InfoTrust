@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useLocation, Link, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { isAxiosError } from 'axios';
 
 import { FormContainer } from '../../components/ui/FormContainer';
 import { ValidationMessage } from '../../components/ui/ValidationMessage';
@@ -13,6 +12,7 @@ import { authService } from '../../services/auth.service';
 import { tokenStorage } from '../../lib/token-storage';
 import { useAuth } from '../../components/auth/AuthProvider';
 import { resolvePostAuthRedirect } from '../../lib/routes';
+import { normalizeApiError } from '../../lib/errors';
 
 export function LoginPage() {
   const location = useLocation();
@@ -44,50 +44,22 @@ export function LoginPage() {
       const from = resolvePostAuthRedirect(location.state);
       navigate(from, { replace: true });
     } catch (error) {
-      if (isAxiosError(error)) {
-        if (error.response) {
-          const { status, data: errorData } = error.response;
+      const normalized = normalizeApiError(error);
 
-          // 401 or 403
-          if ((status === 401 || status === 403) && errorData?.message) {
-            setRootError(errorData.message);
-            return;
+      if (normalized.kind === 'validation' && normalized.fieldErrors) {
+        let mappedField = false;
+        for (const [field, messages] of Object.entries(normalized.fieldErrors)) {
+          if (field === 'email' || field === 'password') {
+            setError(field, { type: 'server', message: messages[0] });
+            mappedField = true;
           }
-
-          // 422 Validation Error - Django Ninja native format
-          if (status === 422 && Array.isArray(errorData?.detail)) {
-            errorData.detail.forEach((err: { loc?: string[]; msg?: string }) => {
-              const field = err.loc?.[err.loc.length - 1];
-              if (field && ['email', 'password'].includes(field)) {
-                setError(field as keyof LoginFormValues, {
-                  type: 'server',
-                  message: err.msg
-                });
-              } else {
-                setRootError(err.msg || 'A validation error occurred.');
-              }
-            });
-            return;
-          }
-
-          // 5xx Server Errors (mask internal details)
-          if (status >= 500) {
-            setRootError('A server error occurred. Please try again later.');
-            return;
-          }
-        } else if (error.code === 'ECONNABORTED') {
-          // Timeout
-          setRootError('The request timed out. Please check your connection and try again.');
-          return;
-        } else if (error.request) {
-          // Network error (no response received)
-          setRootError('Network error. Please check your connection and try again.');
+        }
+        if (mappedField) {
           return;
         }
       }
 
-      // Safe fallback for entirely unknown errors
-      setRootError('An unexpected error occurred. Please try again.');
+      setRootError(normalized.message);
     }
   };
 

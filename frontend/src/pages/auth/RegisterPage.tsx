@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { isAxiosError } from 'axios';
 
 import { FormContainer } from '../../components/ui/FormContainer';
 import { ValidationMessage } from '../../components/ui/ValidationMessage';
@@ -10,6 +9,7 @@ import { Button } from '../../components/ui/Button';
 import { RegistrationSchema } from '../../schemas/auth.schema';
 import type { RegistrationFormValues } from '../../schemas/auth.schema';
 import { authService } from '../../services/auth.service';
+import { normalizeApiError } from '../../lib/errors';
 
 export function RegisterPage() {
   const navigate = useNavigate();
@@ -33,56 +33,30 @@ export function RegisterPage() {
         state: { message: 'Registration successful. Please log in.' }
       });
     } catch (error) {
-      if (isAxiosError(error)) {
-        if (error.response) {
-          const { status, data: errorData } = error.response;
+      const normalized = normalizeApiError(error);
 
-          // 409 Conflict - e.g., duplicate email
-          if (status === 409 && errorData?.errors) {
-            Object.entries(errorData.errors).forEach(([field, messages]) => {
-              setError(field as keyof RegistrationFormValues, {
-                type: 'server',
-                message: (messages as string[])[0]
-              });
-            });
-            return;
+      if (
+        (normalized.kind === 'conflict' || normalized.kind === 'validation') &&
+        normalized.fieldErrors
+      ) {
+        let mappedField = false;
+        for (const [field, messages] of Object.entries(normalized.fieldErrors)) {
+          if (
+            field === 'full_name' ||
+            field === 'email' ||
+            field === 'password' ||
+            field === 'confirm_password'
+          ) {
+            setError(field, { type: 'server', message: messages[0] });
+            mappedField = true;
           }
-
-          // 422 Validation Error - Django Ninja native format
-          if (status === 422 && Array.isArray(errorData?.detail)) {
-            errorData.detail.forEach((err: { loc?: string[]; msg?: string }) => {
-              const field = err.loc?.[err.loc.length - 1];
-              if (field && ['full_name', 'email', 'password', 'confirm_password'].includes(field)) {
-                setError(field as keyof RegistrationFormValues, {
-                  type: 'server',
-                  message: err.msg
-                });
-              } else {
-                // Unmappable validation error
-                setRootError(err.msg || 'A validation error occurred.');
-              }
-            });
-            return;
-          }
-
-          // 5xx Server Errors (mask internal details)
-          if (status >= 500) {
-            setRootError('A server error occurred. Please try again later.');
-            return;
-          }
-        } else if (error.code === 'ECONNABORTED') {
-          // Timeout
-          setRootError('The request timed out. Please check your connection and try again.');
-          return;
-        } else if (error.request) {
-          // Network error (no response received)
-          setRootError('Network error. Please check your connection and try again.');
+        }
+        if (mappedField) {
           return;
         }
       }
 
-      // Safe fallback for entirely unknown errors
-      setRootError('An unexpected error occurred. Please try again.');
+      setRootError(normalized.message);
     }
   };
 
