@@ -10,9 +10,11 @@ import { RegistrationSchema } from '../../schemas/auth.schema';
 import type { RegistrationFormValues } from '../../schemas/auth.schema';
 import { authService } from '../../services/auth.service';
 import { normalizeApiError } from '../../lib/errors';
+import { useToast } from '../../components/ui/ToastProvider';
 
 export function RegisterPage() {
   const navigate = useNavigate();
+  const toast = useToast();
   const [rootError, setRootError] = useState<string | null>(null);
 
   const {
@@ -28,10 +30,9 @@ export function RegisterPage() {
     setRootError(null);
     try {
       await authService.register(data);
-      // Success: Navigate to login with success state
-      navigate('/login', {
-        state: { message: 'Registration successful. Please log in.' }
-      });
+      // Success: notify user via toast and navigate to login
+      toast.success('Account created. Please sign in.');
+      navigate('/login');
     } catch (error) {
       const normalized = normalizeApiError(error);
 

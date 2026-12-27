@@ -13,12 +13,13 @@ import { tokenStorage } from '../../lib/token-storage';
 import { useAuth } from '../../components/auth/AuthProvider';
 import { resolvePostAuthRedirect } from '../../lib/routes';
 import { normalizeApiError } from '../../lib/errors';
+import { useToast } from '../../components/ui/ToastProvider';
 
 export function LoginPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const { setAuthenticatedUser } = useAuth();
-  const successMessage = location.state?.message;
+  const toast = useToast();
 
   const [rootError, setRootError] = useState<string | null>(null);
   const {
@@ -39,6 +40,9 @@ export function LoginPage() {
 
       // Tell context about the new user session
       setAuthenticatedUser(response.data.user);
+
+      // Notify user immediately before navigating
+      toast.success('Signed in successfully.');
 
       // Redirect to the originally requested URL or dashboard
       const from = resolvePostAuthRedirect(location.state);
@@ -68,12 +72,6 @@ export function LoginPage() {
       title="Welcome back"
       description="Enter your credentials to access your account."
     >
-      {successMessage && !rootError && (
-        <div className="bg-green-50 text-green-700 p-3 rounded-lg text-sm font-medium mb-6">
-          {successMessage}
-        </div>
-      )}
-
       {rootError && (
         <div className="bg-red-50 text-red-700 p-3 rounded-lg text-sm font-medium mb-6">
           {rootError}
