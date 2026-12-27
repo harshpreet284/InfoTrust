@@ -30,5 +30,17 @@ export type { ProcessingStateProps, ProcessingStatus } from './ProcessingState';
 export { EmptyState } from './EmptyState';
 export type { EmptyStateProps } from './EmptyState';
 
+export {
+  NoClaimsEmptyState,
+  NoCompletedAnalysesEmptyState,
+  NoSearchResultsEmptyState
+} from './EmptyStatePresets';
+export type {
+  CompletedAnalysesActionTarget,
+  NoClaimsEmptyStateProps,
+  NoCompletedAnalysesEmptyStateProps,
+  NoSearchResultsEmptyStateProps
+} from './EmptyStatePresets';
+
 export { Modal } from './Modal';
 export type { ModalProps, ModalSize } from './Modal';
