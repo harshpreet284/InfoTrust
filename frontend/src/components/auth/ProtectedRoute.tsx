@@ -1,6 +1,6 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from './AuthProvider';
-import { LoadingIndicator } from '../ui/LoadingIndicator';
+import { PageLoader } from '../ui/PageLoader';
 import { AppShell } from '../layout/AppShell';
 import { ROUTES } from '../../lib/routes';
 
@@ -9,11 +9,7 @@ export function ProtectedRoute() {
   const { isAuthenticated, isLoading } = useAuth();
 
   if (isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <LoadingIndicator className="w-8 h-8 text-primary-600" />
-      </div>
-    );
+    return <PageLoader variant="fullscreen" label="Verifying session..." />;
   }
 
   if (!isAuthenticated) {

@@ -6,7 +6,7 @@ import { isAxiosError } from 'axios';
 
 import { FormContainer } from '../../components/ui/FormContainer';
 import { ValidationMessage } from '../../components/ui/ValidationMessage';
-import { LoadingIndicator } from '../../components/ui/LoadingIndicator';
+import { Button } from '../../components/ui/Button';
 import { LoginSchema } from '../../schemas/auth.schema';
 import type { LoginFormValues } from '../../schemas/auth.schema';
 import { authService } from '../../services/auth.service';
@@ -149,20 +149,14 @@ export function LoginPage() {
           <ValidationMessage message={errors.password?.message} />
         </div>
 
-        <button
+        <Button
           type="submit"
-          className="w-full flex justify-center items-center py-2.5 px-4 mt-2 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 transition-colors disabled:opacity-70 disabled:cursor-not-allowed"
-          disabled={isSubmitting}
+          isLoading={isSubmitting}
+          loadingText="Signing in..."
+          className="w-full mt-2"
         >
-          {isSubmitting ? (
-            <>
-              <LoadingIndicator className="w-4 h-4 mr-2" />
-              Signing in...
-            </>
-          ) : (
-            'Sign in'
-          )}
-        </button>
+          Sign in
+        </Button>
 
         <p className="text-center text-sm text-slate-600 mt-6">
           Don't have an account?{' '}

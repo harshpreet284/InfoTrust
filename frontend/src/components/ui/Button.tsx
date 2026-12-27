@@ -71,7 +71,10 @@ export function Button({
     >
       {isLoading ? (
         <>
-          <Loader2 className="h-4 w-4 animate-spin shrink-0" aria-hidden="true" />
+          <Loader2
+            className="h-4 w-4 shrink-0 motion-safe:animate-spin motion-reduce:animate-none"
+            aria-hidden="true"
+          />
           {loadingText ?? children}
         </>
       ) : (

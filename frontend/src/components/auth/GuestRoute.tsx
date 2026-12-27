@@ -1,6 +1,6 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from './AuthProvider';
-import { LoadingIndicator } from '../ui/LoadingIndicator';
+import { PageLoader } from '../ui/PageLoader';
 import { resolvePostAuthRedirect } from '../../lib/routes';
 
 /**
@@ -12,11 +12,7 @@ export function GuestRoute() {
   const { isAuthenticated, isLoading } = useAuth();
 
   if (isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <LoadingIndicator className="w-8 h-8 text-primary-600" />
-      </div>
-    );
+    return <PageLoader variant="fullscreen" label="Checking session..." />;
   }
 
   if (isAuthenticated) {

@@ -28,7 +28,13 @@ export function Loader({
       aria-live="polite"
       className={cn('inline-flex items-center gap-2 text-secondary', className)}
     >
-      <Loader2 className={cn('animate-spin shrink-0', SIZE_CLASSES[size])} aria-hidden="true" />
+      <Loader2
+        className={cn(
+          'shrink-0 motion-safe:animate-spin motion-reduce:animate-none',
+          SIZE_CLASSES[size]
+        )}
+        aria-hidden="true"
+      />
       {showLabel ? (
         <span className="text-sm font-medium text-muted-foreground">{label}</span>
       ) : (
