@@ -19,10 +19,12 @@ services:
       - "8000:8000"
     volumes:
       - ./backend:/app
+      - ./InfoTrustModels:/app/InfoTrustModels:ro
     env_file:
       - ./backend/.env
     environment:
       - DATABASE_URL=postgres://user:password@postgres:5432/infotrust
+      - MODEL_ARTIFACT_PATH=/app/InfoTrustModels/final_model_corrected
     depends_on:
       - postgres
 
