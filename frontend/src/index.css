@@ -42,7 +42,7 @@
   --muted-foreground: #687575; /* Muted Slate (4.78:1 on #fff) */
 
   --border: #d4cdc0;
-  --input: #c9c2b4;
+  --input: #8e877b; /* >= 3.0:1 on #fff (3.56:1) and Ivory (3.26:1) for WCAG 1.4.11 */
   --ring: #286b70; /* Mineral Teal focus indicator */
 
   /* General semantic feedback states */

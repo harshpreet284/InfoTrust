@@ -10,9 +10,9 @@ export function AuthLayout() {
           <Logo />
         </div>
         <div className="max-w-md">
-          <h1 className="text-4xl font-bold tracking-tight mb-4 text-white">
+          <p className="text-4xl font-bold tracking-tight mb-4 text-white">
             Hybrid Credibility Assessment
-          </h1>
+          </p>
           <p className="text-slate-300 text-lg leading-relaxed">
             InfoTrust leverages advanced AI analysis, rule-based heuristics, and narrative tracking
             to accurately detect misinformation and establish trust.
@@ -24,14 +24,14 @@ export function AuthLayout() {
       </div>
 
       {/* Form Side */}
-      <div className="flex-1 flex flex-col justify-center px-4 py-8 sm:px-6 sm:py-12 lg:px-20 xl:px-24 bg-slate-50 lg:bg-white">
+      <main className="flex-1 flex flex-col justify-center px-4 py-8 sm:px-6 sm:py-12 lg:px-20 xl:px-24 bg-slate-50 lg:bg-white">
         {/* Mobile Logo */}
         <div className="lg:hidden mb-8 flex justify-center">
           <Logo />
         </div>
 
         <Outlet />
-      </div>
+      </main>
     </div>
   );
 }

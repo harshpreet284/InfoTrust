@@ -5,6 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 
 import { FormContainer } from '../../components/ui/FormContainer';
 import { ValidationMessage } from '../../components/ui/ValidationMessage';
+import { Alert } from '../../components/ui/Alert';
 import { Button } from '../../components/ui/Button';
 import { LoginSchema } from '../../schemas/auth.schema';
 import type { LoginFormValues } from '../../schemas/auth.schema';
@@ -73,9 +74,9 @@ export function LoginPage() {
       description="Enter your credentials to access your account."
     >
       {rootError && (
-        <div className="bg-red-50 text-red-700 p-3 rounded-lg text-sm font-medium mb-6">
+        <Alert variant="destructive" className="mb-6">
           {rootError}
-        </div>
+        </Alert>
       )}
 
       <form className="space-y-4" onSubmit={handleSubmit(onSubmit)} noValidate>
@@ -88,15 +89,18 @@ export function LoginPage() {
             type="email"
             placeholder="name@example.com"
             autoComplete="email"
-            className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:outline-none transition-shadow ${
+            required
+            aria-invalid={errors.email ? true : undefined}
+            aria-describedby={errors.email ? 'login-email-error' : undefined}
+            className={`w-full px-4 py-2 border rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-offset-0 ${
               errors.email
-                ? 'border-red-300 focus:ring-red-500 focus:border-red-500'
-                : 'border-slate-300 focus:ring-primary-500 focus:border-primary-500'
+                ? 'border-destructive focus-visible:outline-destructive'
+                : 'border-input focus-visible:outline-ring'
             }`}
             disabled={isSubmitting}
             {...register('email')}
           />
-          <ValidationMessage message={errors.email?.message} />
+          <ValidationMessage id="login-email-error" message={errors.email?.message} />
         </div>
 
         <div>
@@ -108,15 +112,18 @@ export function LoginPage() {
             type="password"
             placeholder="••••••••"
             autoComplete="current-password"
-            className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:outline-none transition-shadow ${
+            required
+            aria-invalid={errors.password ? true : undefined}
+            aria-describedby={errors.password ? 'login-password-error' : undefined}
+            className={`w-full px-4 py-2 border rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-offset-0 ${
               errors.password
-                ? 'border-red-300 focus:ring-red-500 focus:border-red-500'
-                : 'border-slate-300 focus:ring-primary-500 focus:border-primary-500'
+                ? 'border-destructive focus-visible:outline-destructive'
+                : 'border-input focus-visible:outline-ring'
             }`}
             disabled={isSubmitting}
             {...register('password')}
           />
-          <ValidationMessage message={errors.password?.message} />
+          <ValidationMessage id="login-password-error" message={errors.password?.message} />
         </div>
 
         <Button

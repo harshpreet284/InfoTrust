@@ -3,7 +3,7 @@ import { ROUTES } from '../../lib/routes';
 
 export function NotFoundPage() {
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center p-8 text-center">
+    <main className="min-h-screen flex flex-col items-center justify-center p-8 text-center">
       <h1 className="text-2xl font-bold text-foreground">Page Not Found</h1>
       <p className="mt-2 text-sm text-muted-foreground">
         The page you requested does not exist.
@@ -14,6 +14,6 @@ export function NotFoundPage() {
       >
         Return to home
       </Link>
-    </div>
+    </main>
   );
 }
