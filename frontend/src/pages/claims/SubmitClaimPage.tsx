@@ -1,8 +1,8 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Info, Send } from 'lucide-react';
-import { Alert, AlertDescription } from '../../components/ui/Alert';
 import { Button } from '../../components/ui/Button';
 import {
   Card,
@@ -11,14 +11,20 @@ import {
   CardHeader,
   CardTitle
 } from '../../components/ui/Card';
+import { ErrorState } from '../../components/ui/ErrorState';
 import { Textarea } from '../../components/ui/Textarea';
+import { useToast } from '../../components/ui/ToastProvider';
+import { normalizeApiError } from '../../lib/errors';
+import type { NormalizedApiError } from '../../lib/errors';
+import { getClaimDetailPath } from '../../lib/routes';
+import { cn } from '../../lib/utils';
 import {
   CLAIM_TEXT_MAX_LENGTH,
   CLAIM_TEXT_MIN_LENGTH,
   ClaimSubmissionSchema
 } from '../../schemas/claim.schema';
 import type { ClaimSubmissionFormValues } from '../../schemas/claim.schema';
-import { cn } from '../../lib/utils';
+import { claimsService } from '../../services/claims.service';
 
 const SUBMISSION_GUIDANCE: readonly string[] = [
   'Submit one clear, verifiable factual statement.',
@@ -28,13 +34,16 @@ const SUBMISSION_GUIDANCE: readonly string[] = [
 ];
 
 export function SubmitClaimPage() {
-  const [validationNotice, setValidationNotice] = useState<string | null>(null);
+  const navigate = useNavigate();
+  const toast = useToast();
+  const [submitError, setSubmitError] = useState<NormalizedApiError | null>(null);
 
   const {
     register,
     handleSubmit,
+    setError,
     watch,
-    formState: { errors }
+    formState: { errors, isSubmitting }
   } = useForm<ClaimSubmissionFormValues>({
     resolver: zodResolver(ClaimSubmissionSchema),
     defaultValues: {
@@ -49,12 +58,43 @@ export function SubmitClaimPage() {
   const isBelowMinimum = trimmedLength > 0 && trimmedLength < CLAIM_TEXT_MIN_LENGTH;
   const overflowCount = trimmedLength - CLAIM_TEXT_MAX_LENGTH;
 
-  // Placeholder handler: API integration and post-submission navigation are intentionally
-  // excluded from this task. Never simulates submission success or redirects to a fake claim ID.
-  const handleValidatedSubmit = () => {
-    setValidationNotice(
-      'Your claim passed client-side validation. Submission to the analysis service is not connected yet, so no claim was saved.'
-    );
+  const onSubmit = async (data: ClaimSubmissionFormValues) => {
+    setSubmitError(null);
+
+    try {
+      const response = await claimsService.submitClaim(data);
+      const claimId = response?.data?.id;
+
+      if (typeof claimId !== 'string' || !claimId.trim()) {
+        setSubmitError({
+          kind: 'unknown',
+          status: null,
+          code: null,
+          message:
+            'The server returned an unexpected response without a claim identifier. Please check your claim history before resubmitting.',
+          isRetryable: false
+        });
+        return;
+      }
+
+      toast.success('Claim submitted for analysis.');
+      navigate(getClaimDetailPath(claimId));
+    } catch (error) {
+      const normalized = normalizeApiError(error);
+
+      if (normalized.kind === 'unauthorized') {
+        // Handled centrally by Axios refresh interceptor and AuthProvider redirect
+        return;
+      }
+
+      const claimFieldError = normalized.fieldErrors?.claim_text?.[0];
+      if (normalized.kind === 'validation' && claimFieldError) {
+        setError('claim_text', { type: 'server', message: claimFieldError });
+        return;
+      }
+
+      setSubmitError(normalized);
+    }
   };
 
   return (
@@ -78,15 +118,18 @@ export function SubmitClaimPage() {
           </CardHeader>
 
           <CardContent>
-            {validationNotice && (
-              <Alert variant="info" className="mb-5">
-                <AlertDescription>{validationNotice}</AlertDescription>
-              </Alert>
+            {submitError && (
+              <ErrorState
+                variant="inline"
+                kind={submitError.kind}
+                message={submitError.message}
+                className="mb-5"
+              />
             )}
 
             <form
               className="space-y-4"
-              onSubmit={handleSubmit(handleValidatedSubmit, () => setValidationNotice(null))}
+              onSubmit={handleSubmit(onSubmit, () => setSubmitError(null))}
               noValidate
             >
               <div>
@@ -94,12 +137,13 @@ export function SubmitClaimPage() {
                   label="Claim text"
                   required
                   rows={7}
+                  disabled={isSubmitting}
                   placeholder="Enter a factual, verifiable claim to assess..."
                   error={errors.claim_text?.message}
                   aria-describedby="claim-text-counter"
                   {...register('claim_text', {
                     onChange: () => {
-                      if (validationNotice) setValidationNotice(null);
+                      if (submitError) setSubmitError(null);
                     }
                   })}
                 />
@@ -122,7 +166,12 @@ export function SubmitClaimPage() {
               </div>
 
               <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
-                <Button type="submit" leftIcon={<Send className="h-4 w-4" />}>
+                <Button
+                  type="submit"
+                  isLoading={isSubmitting}
+                  loadingText="Submitting claim..."
+                  leftIcon={<Send className="h-4 w-4" />}
+                >
                   Submit claim
                 </Button>
               </div>
