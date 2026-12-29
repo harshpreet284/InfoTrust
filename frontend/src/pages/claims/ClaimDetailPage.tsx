@@ -14,6 +14,7 @@ import {
 import { ErrorState } from '../../components/ui/ErrorState';
 import { PageLoader } from '../../components/ui/PageLoader';
 import { ProcessingState } from '../../components/ui/ProcessingState';
+import { CredibilityScoreDisplay } from '../../features/analysis/CredibilityScoreDisplay';
 import { normalizeApiError } from '../../lib/errors';
 import type { NormalizedApiError } from '../../lib/errors';
 import { ROUTES } from '../../lib/routes';
@@ -21,17 +22,10 @@ import { cn } from '../../lib/utils';
 import { analysisService } from '../../services/analysis.service';
 import type {
   AnalysisStatusData,
-  AnalysisSummaryData,
-  VerdictType
+  AnalysisSummaryData
 } from '../../services/analysis.service';
 import { claimsService } from '../../services/claims.service';
 import type { ClaimDetailData, ClaimStatus } from '../../services/claims.service';
-
-const VERDICT_LABELS: Record<VerdictType, string> = {
-  CREDIBLE: 'Likely Credible',
-  UNCERTAIN: 'Uncertain',
-  MISINFORMATION: 'Likely Misinformation'
-};
 
 const CLAIM_STATUS_LABELS: Record<ClaimStatus, string> = {
   PENDING: 'Pending',
@@ -58,18 +52,6 @@ function formatTimestamp(isoValue: string | null | undefined): string {
     hour: '2-digit',
     minute: '2-digit'
   }).format(parsed);
-}
-
-function formatCredibilityScore(score: number | null | undefined): string {
-  if (typeof score !== 'number' || !Number.isFinite(score)) {
-    return 'Not available (insufficient evidence)';
-  }
-  return `${score.toFixed(1)} / 100`;
-}
-
-function getVerdictLabel(verdict: VerdictType | null | undefined): string {
-  if (!verdict) return 'Unavailable';
-  return VERDICT_LABELS[verdict] ?? 'Unavailable';
 }
 
 export function ClaimDetailPage() {
@@ -315,44 +297,7 @@ export function ClaimDetailPage() {
           )}
 
           {analysisStatus.status === 'COMPLETED' && !summaryError && summary && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">Assessment summary</CardTitle>
-                <CardDescription>
-                  Completed {formatTimestamp(summary.created_at)}
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <dl className="grid grid-cols-1 gap-5 sm:grid-cols-3">
-                  <div className="rounded-lg border border-border bg-background p-4">
-                    <dt className="text-xs font-semibold uppercase tracking-wider text-foreground/75">
-                      Final verdict
-                    </dt>
-                    <dd className="mt-1.5 text-lg font-semibold text-foreground">
-                      {getVerdictLabel(summary.verdict)}
-                    </dd>
-                  </div>
-
-                  <div className="rounded-lg border border-border bg-background p-4">
-                    <dt className="text-xs font-semibold uppercase tracking-wider text-foreground/75">
-                      Credibility score
-                    </dt>
-                    <dd className="mt-1.5 text-lg font-semibold text-foreground tabular-nums">
-                      {formatCredibilityScore(summary.credibility_score)}
-                    </dd>
-                  </div>
-
-                  <div className="rounded-lg border border-border bg-background p-4">
-                    <dt className="text-xs font-semibold uppercase tracking-wider text-foreground/75">
-                      Analysis timestamp
-                    </dt>
-                    <dd className="mt-1.5 text-sm font-medium text-foreground">
-                      {formatTimestamp(summary.created_at)}
-                    </dd>
-                  </div>
-                </dl>
-              </CardContent>
-            </Card>
+            <CredibilityScoreDisplay summary={summary} />
           )}
         </div>
       )}
