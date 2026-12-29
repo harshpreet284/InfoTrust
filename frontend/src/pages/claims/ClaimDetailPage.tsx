@@ -15,14 +15,24 @@ import { ErrorState } from '../../components/ui/ErrorState';
 import { PageLoader } from '../../components/ui/PageLoader';
 import { ProcessingState } from '../../components/ui/ProcessingState';
 import { CredibilityScoreDisplay } from '../../features/analysis/CredibilityScoreDisplay';
+import {
+  ExplainabilityPanel,
+  ExplainabilityPanelSkeleton
+} from '../../features/analysis/ExplainabilityPanel';
+import {
+  FactCheckEvidencePanel,
+  FactCheckEvidencePanelSkeleton
+} from '../../features/analysis/FactCheckEvidencePanel';
 import { normalizeApiError } from '../../lib/errors';
 import type { NormalizedApiError } from '../../lib/errors';
 import { ROUTES } from '../../lib/routes';
 import { cn } from '../../lib/utils';
 import { analysisService } from '../../services/analysis.service';
 import type {
+  AnalysisExplanationData,
   AnalysisStatusData,
-  AnalysisSummaryData
+  AnalysisSummaryData,
+  FactCheckEvidenceData
 } from '../../services/analysis.service';
 import { claimsService } from '../../services/claims.service';
 import type { ClaimDetailData, ClaimStatus } from '../../services/claims.service';
@@ -63,10 +73,18 @@ export function ClaimDetailPage() {
   const [summary, setSummary] = useState<AnalysisSummaryData | null>(null);
   const [pageError, setPageError] = useState<NormalizedApiError | null>(null);
   const [summaryError, setSummaryError] = useState<NormalizedApiError | null>(null);
+  const [explanation, setExplanation] = useState<AnalysisExplanationData | null>(null);
+  const [explanationLoading, setExplanationLoading] = useState(false);
+  const [explanationError, setExplanationError] = useState<NormalizedApiError | null>(null);
+  const [factCheck, setFactCheck] = useState<FactCheckEvidenceData | null>(null);
+  const [factCheckLoading, setFactCheckLoading] = useState(false);
+  const [factCheckError, setFactCheckError] = useState<NormalizedApiError | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   const activeRequestIdRef = useRef(0);
+  const explanationRequestIdRef = useRef(0);
+  const factCheckRequestIdRef = useRef(0);
   const isMountedRef = useRef(true);
 
   useEffect(() => {
@@ -75,6 +93,139 @@ export function ClaimDetailPage() {
       isMountedRef.current = false;
     };
   }, []);
+
+  const resetSupplementalState = useCallback(() => {
+    explanationRequestIdRef.current += 1;
+    factCheckRequestIdRef.current += 1;
+    setExplanation(null);
+    setExplanationLoading(false);
+    setExplanationError(null);
+    setFactCheck(null);
+    setFactCheckLoading(false);
+    setFactCheckError(null);
+  }, []);
+
+  const loadExplanationAndFactCheck = useCallback(async (targetClaimId: string, parentRequestId: number) => {
+    const expReqId = explanationRequestIdRef.current + 1;
+    explanationRequestIdRef.current = expReqId;
+
+    const fcReqId = factCheckRequestIdRef.current + 1;
+    factCheckRequestIdRef.current = fcReqId;
+
+    const isExpStale = () =>
+      !isMountedRef.current ||
+      activeRequestIdRef.current !== parentRequestId ||
+      explanationRequestIdRef.current !== expReqId;
+
+    const isFcStale = () =>
+      !isMountedRef.current ||
+      activeRequestIdRef.current !== parentRequestId ||
+      factCheckRequestIdRef.current !== fcReqId;
+
+    setExplanationLoading(true);
+    setExplanationError(null);
+    setFactCheckLoading(true);
+    setFactCheckError(null);
+
+    const [expResult, fcResult] = await Promise.allSettled([
+      analysisService.getAnalysisExplanation(targetClaimId),
+      analysisService.getAnalysisFactCheck(targetClaimId)
+    ]);
+
+    if (!isExpStale()) {
+      if (expResult.status === 'fulfilled') {
+        setExplanation(expResult.value.data);
+        setExplanationError(null);
+      } else {
+        const normalized = normalizeApiError(expResult.reason);
+        setExplanation(null);
+        if (normalized.kind !== 'unauthorized') {
+          setExplanationError(normalized);
+        }
+      }
+      setExplanationLoading(false);
+    }
+
+    if (!isFcStale()) {
+      if (fcResult.status === 'fulfilled') {
+        setFactCheck(fcResult.value.data);
+        setFactCheckError(null);
+      } else {
+        const normalized = normalizeApiError(fcResult.reason);
+        setFactCheck(null);
+        if (normalized.kind !== 'unauthorized') {
+          setFactCheckError(normalized);
+        }
+      }
+      setFactCheckLoading(false);
+    }
+  }, []);
+
+  const handleRetryExplanation = useCallback(async () => {
+    if (!trimmedClaimId) return;
+    const parentRequestId = activeRequestIdRef.current;
+    const expReqId = explanationRequestIdRef.current + 1;
+    explanationRequestIdRef.current = expReqId;
+
+    const isStale = () =>
+      !isMountedRef.current ||
+      activeRequestIdRef.current !== parentRequestId ||
+      explanationRequestIdRef.current !== expReqId;
+
+    setExplanationLoading(true);
+    setExplanationError(null);
+
+    try {
+      const response = await analysisService.getAnalysisExplanation(trimmedClaimId);
+      if (isStale()) return;
+      setExplanation(response.data);
+      setExplanationError(null);
+    } catch (err) {
+      if (isStale()) return;
+      const normalized = normalizeApiError(err);
+      setExplanation(null);
+      if (normalized.kind !== 'unauthorized') {
+        setExplanationError(normalized);
+      }
+    } finally {
+      if (!isStale()) {
+        setExplanationLoading(false);
+      }
+    }
+  }, [trimmedClaimId]);
+
+  const handleRetryFactCheck = useCallback(async () => {
+    if (!trimmedClaimId) return;
+    const parentRequestId = activeRequestIdRef.current;
+    const fcReqId = factCheckRequestIdRef.current + 1;
+    factCheckRequestIdRef.current = fcReqId;
+
+    const isStale = () =>
+      !isMountedRef.current ||
+      activeRequestIdRef.current !== parentRequestId ||
+      factCheckRequestIdRef.current !== fcReqId;
+
+    setFactCheckLoading(true);
+    setFactCheckError(null);
+
+    try {
+      const response = await analysisService.getAnalysisFactCheck(trimmedClaimId);
+      if (isStale()) return;
+      setFactCheck(response.data);
+      setFactCheckError(null);
+    } catch (err) {
+      if (isStale()) return;
+      const normalized = normalizeApiError(err);
+      setFactCheck(null);
+      if (normalized.kind !== 'unauthorized') {
+        setFactCheckError(normalized);
+      }
+    } finally {
+      if (!isStale()) {
+        setFactCheckLoading(false);
+      }
+    }
+  }, [trimmedClaimId]);
 
   const loadClaimAndAnalysis = useCallback(
     async (mode: 'initial' | 'refresh') => {
@@ -89,6 +240,7 @@ export function ClaimDetailPage() {
           setAnalysisStatus(null);
           setSummary(null);
           setSummaryError(null);
+          resetSupplementalState();
           setPageError({
             kind: 'not_found',
             status: 404,
@@ -109,6 +261,7 @@ export function ClaimDetailPage() {
         setClaim(null);
         setAnalysisStatus(null);
         setSummary(null);
+        resetSupplementalState();
       } else {
         setIsRefreshing(true);
         setSummaryError(null);
@@ -129,25 +282,30 @@ export function ClaimDetailPage() {
         setAnalysisStatus(nextStatus);
         setPageError(null);
 
-        // Fetch summary strictly when backend status is COMPLETED
+        // Fetch summary, explanation, and fact-check strictly when backend status is COMPLETED.
+        // Explanation and fact-check do not depend on summary succeeding.
         if (nextStatus.status === 'COMPLETED') {
+          void loadExplanationAndFactCheck(trimmedClaimId, requestId);
+
           try {
             const summaryResponse = await analysisService.getAnalysisSummary(trimmedClaimId);
-            if (isStale()) return;
-            setSummary(summaryResponse.data);
-            setSummaryError(null);
-          } catch (err) {
-            if (isStale()) return;
-            const normalizedSummaryError = normalizeApiError(err);
-            setSummary(null);
-            if (normalizedSummaryError.kind === 'unauthorized') {
-              return;
+            if (!isStale()) {
+              setSummary(summaryResponse.data);
+              setSummaryError(null);
             }
-            setSummaryError(normalizedSummaryError);
+          } catch (err) {
+            if (!isStale()) {
+              const normalizedSummaryError = normalizeApiError(err);
+              setSummary(null);
+              if (normalizedSummaryError.kind !== 'unauthorized') {
+                setSummaryError(normalizedSummaryError);
+              }
+            }
           }
         } else {
           setSummary(null);
           setSummaryError(null);
+          resetSupplementalState();
         }
       } catch (err) {
         if (isStale()) return;
@@ -160,6 +318,7 @@ export function ClaimDetailPage() {
         setAnalysisStatus(null);
         setSummary(null);
         setSummaryError(null);
+        resetSupplementalState();
         setPageError(normalized);
       } finally {
         if (!isStale()) {
@@ -168,7 +327,7 @@ export function ClaimDetailPage() {
         }
       }
     },
-    [trimmedClaimId]
+    [trimmedClaimId, loadExplanationAndFactCheck, resetSupplementalState]
   );
 
   useEffect(() => {
@@ -298,6 +457,44 @@ export function ClaimDetailPage() {
 
           {analysisStatus.status === 'COMPLETED' && !summaryError && summary && (
             <CredibilityScoreDisplay summary={summary} />
+          )}
+
+          {analysisStatus.status === 'COMPLETED' && (
+            <>
+              {explanationLoading && <ExplainabilityPanelSkeleton />}
+              {!explanationLoading && explanationError && (
+                <ErrorState
+                  variant="card"
+                  kind={explanationError.kind}
+                  title="Explainability breakdown unavailable"
+                  message={explanationError.message}
+                  onRetry={
+                    explanationError.isRetryable
+                      ? () => void handleRetryExplanation()
+                      : undefined
+                  }
+                />
+              )}
+              {!explanationLoading && !explanationError && explanation && (
+                <ExplainabilityPanel explanation={explanation} />
+              )}
+
+              {factCheckLoading && <FactCheckEvidencePanelSkeleton />}
+              {!factCheckLoading && factCheckError && (
+                <ErrorState
+                  variant="card"
+                  kind={factCheckError.kind}
+                  title="Fact-check evidence unavailable"
+                  message={factCheckError.message}
+                  onRetry={
+                    factCheckError.isRetryable ? () => void handleRetryFactCheck() : undefined
+                  }
+                />
+              )}
+              {!factCheckLoading && !factCheckError && factCheck && (
+                <FactCheckEvidencePanel evidence={factCheck} />
+              )}
+            </>
           )}
         </div>
       )}
