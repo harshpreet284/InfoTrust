@@ -70,6 +70,22 @@ export interface FactCheckEvidenceResponse {
   data: FactCheckEvidenceData;
 }
 
+export type NarrativeActivityLevel = 'LOW' | 'MEDIUM' | 'HIGH';
+
+export interface NarrativeActivityData {
+  similar_claims: number | null;
+  highest_similarity: number | null;
+  first_seen: string | null;
+  latest_occurrence: string | null;
+  activity_level: NarrativeActivityLevel | null;
+}
+
+export interface NarrativeActivityResponse {
+  success: boolean;
+  message: string;
+  data: NarrativeActivityData;
+}
+
 export const analysisService = {
   async getAnalysisStatus(claimId: string): Promise<AnalysisStatusResponse> {
     const response = await apiClient.get<AnalysisStatusResponse>(
@@ -95,6 +111,13 @@ export const analysisService = {
   async getAnalysisFactCheck(claimId: string): Promise<FactCheckEvidenceResponse> {
     const response = await apiClient.get<FactCheckEvidenceResponse>(
       `/analysis/${encodeURIComponent(claimId)}/fact-check`
+    );
+    return response.data;
+  },
+
+  async getAnalysisNarrative(claimId: string): Promise<NarrativeActivityResponse> {
+    const response = await apiClient.get<NarrativeActivityResponse>(
+      `/analysis/${encodeURIComponent(claimId)}/narrative`
     );
     return response.data;
   }

@@ -23,6 +23,10 @@ import {
   FactCheckEvidencePanel,
   FactCheckEvidencePanelSkeleton
 } from '../../features/analysis/FactCheckEvidencePanel';
+import {
+  NarrativeActivityPanel,
+  NarrativeActivityPanelSkeleton
+} from '../../features/analysis/NarrativeActivityPanel';
 import { normalizeApiError } from '../../lib/errors';
 import type { NormalizedApiError } from '../../lib/errors';
 import { ROUTES } from '../../lib/routes';
@@ -32,7 +36,8 @@ import type {
   AnalysisExplanationData,
   AnalysisStatusData,
   AnalysisSummaryData,
-  FactCheckEvidenceData
+  FactCheckEvidenceData,
+  NarrativeActivityData
 } from '../../services/analysis.service';
 import { claimsService } from '../../services/claims.service';
 import type { ClaimDetailData, ClaimStatus } from '../../services/claims.service';
@@ -79,12 +84,16 @@ export function ClaimDetailPage() {
   const [factCheck, setFactCheck] = useState<FactCheckEvidenceData | null>(null);
   const [factCheckLoading, setFactCheckLoading] = useState(false);
   const [factCheckError, setFactCheckError] = useState<NormalizedApiError | null>(null);
+  const [narrative, setNarrative] = useState<NarrativeActivityData | null>(null);
+  const [narrativeLoading, setNarrativeLoading] = useState(false);
+  const [narrativeError, setNarrativeError] = useState<NormalizedApiError | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   const activeRequestIdRef = useRef(0);
   const explanationRequestIdRef = useRef(0);
   const factCheckRequestIdRef = useRef(0);
+  const narrativeRequestIdRef = useRef(0);
   const isMountedRef = useRef(true);
 
   useEffect(() => {
@@ -97,12 +106,16 @@ export function ClaimDetailPage() {
   const resetSupplementalState = useCallback(() => {
     explanationRequestIdRef.current += 1;
     factCheckRequestIdRef.current += 1;
+    narrativeRequestIdRef.current += 1;
     setExplanation(null);
     setExplanationLoading(false);
     setExplanationError(null);
     setFactCheck(null);
     setFactCheckLoading(false);
     setFactCheckError(null);
+    setNarrative(null);
+    setNarrativeLoading(false);
+    setNarrativeError(null);
   }, []);
 
   const loadExplanationAndFactCheck = useCallback(async (targetClaimId: string, parentRequestId: number) => {
@@ -111,6 +124,9 @@ export function ClaimDetailPage() {
 
     const fcReqId = factCheckRequestIdRef.current + 1;
     factCheckRequestIdRef.current = fcReqId;
+
+    const narReqId = narrativeRequestIdRef.current + 1;
+    narrativeRequestIdRef.current = narReqId;
 
     const isExpStale = () =>
       !isMountedRef.current ||
@@ -122,14 +138,22 @@ export function ClaimDetailPage() {
       activeRequestIdRef.current !== parentRequestId ||
       factCheckRequestIdRef.current !== fcReqId;
 
+    const isNarStale = () =>
+      !isMountedRef.current ||
+      activeRequestIdRef.current !== parentRequestId ||
+      narrativeRequestIdRef.current !== narReqId;
+
     setExplanationLoading(true);
     setExplanationError(null);
     setFactCheckLoading(true);
     setFactCheckError(null);
+    setNarrativeLoading(true);
+    setNarrativeError(null);
 
-    const [expResult, fcResult] = await Promise.allSettled([
+    const [expResult, fcResult, narResult] = await Promise.allSettled([
       analysisService.getAnalysisExplanation(targetClaimId),
-      analysisService.getAnalysisFactCheck(targetClaimId)
+      analysisService.getAnalysisFactCheck(targetClaimId),
+      analysisService.getAnalysisNarrative(targetClaimId)
     ]);
 
     if (!isExpStale()) {
@@ -158,6 +182,20 @@ export function ClaimDetailPage() {
         }
       }
       setFactCheckLoading(false);
+    }
+
+    if (!isNarStale()) {
+      if (narResult.status === 'fulfilled') {
+        setNarrative(narResult.value.data);
+        setNarrativeError(null);
+      } else {
+        const normalized = normalizeApiError(narResult.reason);
+        setNarrative(null);
+        if (normalized.kind !== 'unauthorized') {
+          setNarrativeError(normalized);
+        }
+      }
+      setNarrativeLoading(false);
     }
   }, []);
 
@@ -223,6 +261,39 @@ export function ClaimDetailPage() {
     } finally {
       if (!isStale()) {
         setFactCheckLoading(false);
+      }
+    }
+  }, [trimmedClaimId]);
+
+  const handleRetryNarrative = useCallback(async () => {
+    if (!trimmedClaimId) return;
+    const parentRequestId = activeRequestIdRef.current;
+    const narReqId = narrativeRequestIdRef.current + 1;
+    narrativeRequestIdRef.current = narReqId;
+
+    const isStale = () =>
+      !isMountedRef.current ||
+      activeRequestIdRef.current !== parentRequestId ||
+      narrativeRequestIdRef.current !== narReqId;
+
+    setNarrativeLoading(true);
+    setNarrativeError(null);
+
+    try {
+      const response = await analysisService.getAnalysisNarrative(trimmedClaimId);
+      if (isStale()) return;
+      setNarrative(response.data);
+      setNarrativeError(null);
+    } catch (err) {
+      if (isStale()) return;
+      const normalized = normalizeApiError(err);
+      setNarrative(null);
+      if (normalized.kind !== 'unauthorized') {
+        setNarrativeError(normalized);
+      }
+    } finally {
+      if (!isStale()) {
+        setNarrativeLoading(false);
       }
     }
   }, [trimmedClaimId]);
@@ -493,6 +564,22 @@ export function ClaimDetailPage() {
               )}
               {!factCheckLoading && !factCheckError && factCheck && (
                 <FactCheckEvidencePanel evidence={factCheck} />
+              )}
+
+              {narrativeLoading && <NarrativeActivityPanelSkeleton />}
+              {!narrativeLoading && narrativeError && (
+                <ErrorState
+                  variant="card"
+                  kind={narrativeError.kind}
+                  title="Narrative activity unavailable"
+                  message={narrativeError.message}
+                  onRetry={
+                    narrativeError.isRetryable ? () => void handleRetryNarrative() : undefined
+                  }
+                />
+              )}
+              {!narrativeLoading && !narrativeError && narrative && (
+                <NarrativeActivityPanel narrative={narrative} />
               )}
             </>
           )}
