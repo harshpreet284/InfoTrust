@@ -1,10 +1,13 @@
 from datetime import date, datetime, time, timedelta, timezone as dt_timezone
 import uuid
-from typing import Optional, Union
-from django.db.models import F, Q, QuerySet
+from typing import Any, Dict, List, Optional, Union
+from django.db.models import Avg, Count, F, Q, QuerySet
+from django.db.models.functions import TruncDate
 from ninja.errors import AuthorizationError
+from analysis.models import Analysis
+from audit.models import AuditLog
 from authentication.models import User
-from claims.models import Claim
+from claims.models import Claim, ClaimStatus
 from claims.permissions import is_admin_user
 
 
@@ -211,3 +214,132 @@ def get_recent_claims() -> QuerySet[Claim]:
     Returns an unevaluated QuerySet for the dashboard to slice/paginate.
     """
     return Claim.objects.filter(is_deleted=False).order_by("-submitted_at")
+
+
+# ---------------------------------------------------------------------------
+# Dashboard Selectors (DASHBOARD-001, DASHBOARD-002, DASHBOARD-003)
+# ---------------------------------------------------------------------------
+def get_user_dashboard_summary(user: User) -> Dict[str, Any]:
+    """
+    Computes authenticated user-scoped dashboard counts, average credibility score
+    (across COMPLETED, non-deleted claims with non-null scores), and the five most
+    recently submitted non-deleted claims.
+    """
+    base_qs = Claim.objects.filter(user=user, is_deleted=False)
+    stats = base_qs.aggregate(
+        total_claims=Count("id"),
+        completed_analyses=Count("id", filter=Q(status=ClaimStatus.COMPLETED)),
+        processing_analyses=Count("id", filter=Q(status=ClaimStatus.PROCESSING)),
+        pending_analyses=Count("id", filter=Q(status=ClaimStatus.PENDING)),
+        failed_analyses=Count("id", filter=Q(status=ClaimStatus.FAILED)),
+        average_credibility_score=Avg(
+            "analysis__credibility_score",
+            filter=Q(
+                status=ClaimStatus.COMPLETED,
+                analysis__credibility_score__isnull=False,
+            ),
+        ),
+    )
+
+    raw_avg = stats["average_credibility_score"]
+    rounded_avg = round(float(raw_avg), 1) if raw_avg is not None else None
+
+    recent_claims = list(
+        base_qs.select_related("analysis").order_by("-submitted_at", "-id")[:5]
+    )
+
+    return {
+        "total_claims": stats["total_claims"],
+        "completed_analyses": stats["completed_analyses"],
+        "processing_analyses": stats["processing_analyses"],
+        "pending_analyses": stats["pending_analyses"],
+        "failed_analyses": stats["failed_analyses"],
+        "average_credibility_score": rounded_avg,
+        "recent_claims": recent_claims,
+    }
+
+
+def get_user_credibility_trends(
+    user: User,
+    date_from: Optional[date] = None,
+    date_to: Optional[date] = None,
+) -> List[Dict[str, Any]]:
+    """
+    Returns chronological daily averages of Analysis.credibility_score grouped by
+    UTC Analysis.analysis_timestamp date for the authenticated user's completed,
+    non-deleted claims. This aggregates per-claim analysis scores by date; there
+    is no score-revision history table.
+    """
+    today_utc = datetime.now(dt_timezone.utc).date()
+
+    if date_from is None and date_to is None:
+        effective_to = today_utc
+        effective_from = today_utc - timedelta(days=29)
+    elif date_from is not None and date_to is None:
+        effective_from = date_from
+        effective_to = today_utc
+    elif date_from is None and date_to is not None:
+        effective_to = date_to
+        effective_from = date_to - timedelta(days=29)
+    else:
+        effective_from = date_from
+        effective_to = date_to
+
+    if effective_from > effective_to:
+        if date_from is not None and date_to is not None:
+            raise ValueError(
+                f"date_from ({effective_from}) cannot be after date_to ({effective_to})."
+            )
+        return []
+
+    start_dt = datetime.combine(effective_from, time.min).replace(tzinfo=dt_timezone.utc)
+    end_dt = datetime.combine(effective_to + timedelta(days=1), time.min).replace(
+        tzinfo=dt_timezone.utc
+    )
+
+    rows = (
+        Analysis.objects.filter(
+            claim__user=user,
+            claim__is_deleted=False,
+            claim__status=ClaimStatus.COMPLETED,
+            credibility_score__isnull=False,
+            analysis_timestamp__gte=start_dt,
+            analysis_timestamp__lt=end_dt,
+        )
+        .annotate(date=TruncDate("analysis_timestamp", tzinfo=dt_timezone.utc))
+        .values("date")
+        .annotate(
+            average_score=Avg("credibility_score"),
+            count=Count("claim_id"),
+        )
+        .order_by("date")
+    )
+
+    return [
+        {
+            "date": row["date"],
+            "average_score": round(float(row["average_score"]), 1),
+            "count": row["count"],
+        }
+        for row in rows
+        if row["date"] is not None and row["average_score"] is not None
+    ]
+
+
+def get_user_recent_activity(
+    user: User,
+    limit: int = 10,
+) -> List[Dict[str, Any]]:
+    """
+    Returns genuinely recorded AuditLog events belonging to the authenticated user,
+    ordered newest-first with primary key as a deterministic tie-breaker.
+    """
+    entries = AuditLog.objects.filter(user=user).order_by("-timestamp", "-id")[:limit]
+    return [
+        {
+            "type": entry.action,
+            "target": entry.target,
+            "timestamp": entry.timestamp,
+        }
+        for entry in entries
+    ]

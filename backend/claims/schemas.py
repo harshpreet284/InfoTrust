@@ -290,3 +290,108 @@ class AdminClaimFilterSchema(PaginationParamsSchema):
     def validate_date_range(self):
         _validate_date_range(self.date_from, self.date_to)
         return self
+
+
+# ---------------------------------------------------------------------------
+# Dashboard API Schemas (DASHBOARD-001, DASHBOARD-002, DASHBOARD-003)
+# ---------------------------------------------------------------------------
+class DashboardRecentClaimSchema(Schema):
+    claim_id: uuid.UUID
+    claim_text: str
+    analysis_status: str
+    verdict: Optional[str] = None
+    credibility_score: Optional[float] = None
+    created_at: datetime
+
+    @staticmethod
+    def resolve_claim_id(obj: Claim) -> uuid.UUID:
+        return obj.id
+
+    @staticmethod
+    def resolve_claim_text(obj: Claim) -> str:
+        return obj.text
+
+    @staticmethod
+    def resolve_analysis_status(obj: Claim) -> str:
+        return obj.status
+
+    @staticmethod
+    def resolve_verdict(obj: Claim) -> Optional[str]:
+        if hasattr(obj, "analysis") and obj.analysis is not None:
+            return obj.analysis.verdict
+        return None
+
+    @staticmethod
+    def resolve_credibility_score(obj: Claim) -> Optional[float]:
+        if hasattr(obj, "analysis") and obj.analysis is not None:
+            return obj.analysis.credibility_score
+        return None
+
+    @staticmethod
+    def resolve_created_at(obj: Claim) -> datetime:
+        return obj.submitted_at
+
+
+class DashboardSummaryDataSchema(Schema):
+    total_claims: int
+    completed_analyses: int
+    processing_analyses: int
+    pending_analyses: int
+    failed_analyses: int
+    average_credibility_score: Optional[float] = None
+    recent_claims: List[DashboardRecentClaimSchema]
+
+
+class DashboardSummaryOut(Schema):
+    success: bool = True
+    message: str = "Dashboard data retrieved successfully."
+    data: DashboardSummaryDataSchema
+
+
+class DashboardTrendsFilterSchema(Schema):
+    date_from: Optional[date] = Field(
+        None,
+        description="Inclusive UTC start date (YYYY-MM-DD). Defaults to 30 days ending on date_to (or today).",
+    )
+    date_to: Optional[date] = Field(
+        None,
+        description="Inclusive UTC end date (YYYY-MM-DD). Defaults to current UTC date.",
+    )
+
+    @model_validator(mode="after")
+    def validate_date_range(self):
+        _validate_date_range(self.date_from, self.date_to)
+        return self
+
+
+class DashboardTrendItemSchema(Schema):
+    date: date
+    average_score: float
+    count: int
+
+
+class DashboardTrendsOut(Schema):
+    success: bool = True
+    message: str = "Trend data retrieved successfully."
+    data: List[DashboardTrendItemSchema]
+
+
+class DashboardActivityFilterSchema(Schema):
+    limit: int = Field(
+        10,
+        ge=1,
+        le=50,
+        description="Maximum number of recent activity events to return (1-50).",
+    )
+
+
+class DashboardActivityItemSchema(Schema):
+    type: str
+    target: Optional[str] = None
+    timestamp: datetime
+
+
+class DashboardActivityOut(Schema):
+    success: bool = True
+    message: str = "Recent activity retrieved successfully."
+    data: List[DashboardActivityItemSchema]

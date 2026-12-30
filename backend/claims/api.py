@@ -16,9 +16,21 @@ from claims.schemas import (
     ClaimHistoryPaginationOut,
     ClaimUpdateSchema,
     ClaimUpdateSuccessOut,
+    DashboardActivityFilterSchema,
+    DashboardActivityOut,
+    DashboardSummaryOut,
+    DashboardTrendsFilterSchema,
+    DashboardTrendsOut,
 )
 from claims.services import delete_claim, submit_claim, update_claim
-from claims.selectors import get_claim, get_user_claim_history, list_all_claims_for_admin
+from claims.selectors import (
+    get_claim,
+    get_user_claim_history,
+    get_user_credibility_trends,
+    get_user_dashboard_summary,
+    get_user_recent_activity,
+    list_all_claims_for_admin,
+)
 from shared.schemas import ErrorResponse, RateLimitErrorOut, ServiceUnavailableErrorOut
 from shared.throttling import ClaimSubmitRateThrottle
 
@@ -270,4 +282,80 @@ def list_admin_claims_endpoint(request, filters: Query[AdminClaimFilterSchema]):
         "next": next_link,
         "previous": prev_link,
         "results": claims_page,
+    }
+
+
+dashboard_router = Router(tags=["Dashboard"])
+
+
+@dashboard_router.get(
+    "",
+    response={
+        200: DashboardSummaryOut,
+        401: ErrorResponse,
+        403: ErrorResponse,
+    },
+    auth=RoleAuth(["USER", "ADMIN"]),
+    summary="Retrieve user dashboard summary",
+    description="Returns lifecycle counts, average credibility score across completed analyses with non-null scores, and the five most recently submitted non-deleted claims for the authenticated user.",
+)
+def get_dashboard_summary_endpoint(request):
+    data = get_user_dashboard_summary(user=request.user)
+    return 200, {
+        "success": True,
+        "message": "Dashboard data retrieved successfully.",
+        "data": data,
+    }
+
+
+@dashboard_router.get(
+    "/trends",
+    response={
+        200: DashboardTrendsOut,
+        401: ErrorResponse,
+        403: ErrorResponse,
+        422: ErrorResponse,
+    },
+    auth=RoleAuth(["USER", "ADMIN"]),
+    summary="Retrieve daily credibility score trends",
+    description="Returns daily average credibility scores grouped by UTC analysis date for completed, non-deleted claims belonging to the authenticated user.",
+)
+def get_dashboard_trends_endpoint(
+    request, filters: Query[DashboardTrendsFilterSchema]
+):
+    data = get_user_credibility_trends(
+        user=request.user,
+        date_from=filters.date_from,
+        date_to=filters.date_to,
+    )
+    return 200, {
+        "success": True,
+        "message": "Trend data retrieved successfully.",
+        "data": data,
+    }
+
+
+@dashboard_router.get(
+    "/activity",
+    response={
+        200: DashboardActivityOut,
+        401: ErrorResponse,
+        403: ErrorResponse,
+        422: ErrorResponse,
+    },
+    auth=RoleAuth(["USER", "ADMIN"]),
+    summary="Retrieve recent user activity",
+    description="Returns genuinely recorded AuditLog events belonging to the authenticated user, ordered newest-first.",
+)
+def get_dashboard_activity_endpoint(
+    request, filters: Query[DashboardActivityFilterSchema]
+):
+    data = get_user_recent_activity(
+        user=request.user,
+        limit=filters.limit,
+    )
+    return 200, {
+        "success": True,
+        "message": "Recent activity retrieved successfully.",
+        "data": data,
     }
