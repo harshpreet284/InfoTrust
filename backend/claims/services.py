@@ -2,15 +2,15 @@ import logging
 import uuid
 
 from django.core.exceptions import ObjectDoesNotExist
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.http import Http404
 from django.utils import timezone
 from ninja.errors import AuthorizationError, HttpError
 
 from audit.services import log_audit_event
 from authentication.models import User
-from claims.models import Claim, ClaimStatus
-from claims.schemas import ClaimCreateSchema, ClaimUpdateSchema
+from claims.models import Claim, ClaimFeedback, ClaimStatus
+from claims.schemas import ClaimCreateSchema, ClaimUpdateSchema, FeedbackCreateIn
 
 logger = logging.getLogger(__name__)
 
@@ -271,3 +271,55 @@ def delete_claim(claim_id: uuid.UUID, user: User) -> None:
                 "soft_deleted": True,
             },
         )
+
+
+def submit_claim_feedback(
+    user: User, payload: FeedbackCreateIn
+) -> tuple[ClaimFeedback, bool]:
+    """
+    Creates or updates feedback for a completed claim owned by the authenticated user.
+    Enforces strict owner-only access (no admin bypass), COMPLETED analysis requirement,
+    and database unique constraint safety under concurrency.
+
+    Returns:
+        tuple[ClaimFeedback, bool]: (feedback_record, created)
+    """
+    try:
+        claim = Claim.objects.get(id=payload.claim_id, is_deleted=False)
+    except ObjectDoesNotExist:
+        raise Http404("Claim not found.")
+
+    if claim.user_id != user.id:
+        raise AuthorizationError(
+            message="You do not have permission to submit feedback for this claim."
+        )
+
+    if claim.status != ClaimStatus.COMPLETED:
+        raise HttpError(
+            409,
+            "Feedback can only be submitted after analysis is completed.",
+        )
+
+    try:
+        with transaction.atomic():
+            feedback, created = ClaimFeedback.objects.update_or_create(
+                user=user,
+                claim=claim,
+                defaults={"feedback_type": payload.feedback_type},
+            )
+            return feedback, created
+    except IntegrityError:
+        # Handle concurrent create race against unique_user_claim_feedback constraint.
+        # Only recover when the expected (user, claim) record actually exists;
+        # propagate any unrelated database IntegrityError unchanged.
+        with transaction.atomic():
+            feedback = (
+                ClaimFeedback.objects.select_for_update()
+                .filter(user=user, claim=claim)
+                .first()
+            )
+            if feedback is None:
+                raise
+            feedback.feedback_type = payload.feedback_type
+            feedback.save(update_fields=["feedback_type", "submitted_at"])
+            return feedback, False

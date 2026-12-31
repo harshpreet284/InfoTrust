@@ -7,7 +7,7 @@ from ninja.errors import AuthorizationError
 from analysis.models import Analysis
 from audit.models import AuditLog
 from authentication.models import User
-from claims.models import Claim, ClaimStatus
+from claims.models import Claim, ClaimFeedback, ClaimStatus
 from claims.permissions import is_admin_user
 
 
@@ -343,3 +343,17 @@ def get_user_recent_activity(
         }
         for entry in entries
     ]
+
+
+def get_user_feedback(
+    user: User,
+    claim_id: Optional[uuid.UUID] = None,
+) -> QuerySet[ClaimFeedback]:
+    """
+    Returns feedback records submitted strictly by the authenticated user for active claims.
+    Optionally filters to a specific claim UUID.
+    """
+    qs = ClaimFeedback.objects.filter(user=user, claim__is_deleted=False)
+    if claim_id is not None:
+        qs = qs.filter(claim_id=claim_id)
+    return qs.order_by("-submitted_at", "-id")

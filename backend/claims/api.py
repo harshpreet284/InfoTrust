@@ -21,18 +21,28 @@ from claims.schemas import (
     DashboardSummaryOut,
     DashboardTrendsFilterSchema,
     DashboardTrendsOut,
+    FeedbackCreateIn,
+    FeedbackFilterSchema,
+    FeedbackListOut,
+    FeedbackSubmitOut,
 )
-from claims.services import delete_claim, submit_claim, update_claim
+from claims.services import (
+    delete_claim,
+    submit_claim,
+    submit_claim_feedback,
+    update_claim,
+)
 from claims.selectors import (
     get_claim,
     get_user_claim_history,
     get_user_credibility_trends,
     get_user_dashboard_summary,
+    get_user_feedback,
     get_user_recent_activity,
     list_all_claims_for_admin,
 )
 from shared.schemas import ErrorResponse, RateLimitErrorOut, ServiceUnavailableErrorOut
-from shared.throttling import ClaimSubmitRateThrottle
+from shared.throttling import ClaimSubmitRateThrottle, FeedbackSubmitRateThrottle
 
 router = Router(tags=["Claims"])
 
@@ -358,4 +368,73 @@ def get_dashboard_activity_endpoint(
         "success": True,
         "message": "Recent activity retrieved successfully.",
         "data": data,
+    }
+
+
+feedback_router = Router(tags=["Feedback"])
+
+
+@feedback_router.post(
+    "",
+    response={
+        200: FeedbackSubmitOut,
+        201: FeedbackSubmitOut,
+        401: ErrorResponse,
+        403: ErrorResponse,
+        404: ErrorResponse,
+        409: ErrorResponse,
+        422: ErrorResponse,
+        429: RateLimitErrorOut,
+        503: ServiceUnavailableErrorOut,
+    },
+    auth=RoleAuth(["USER", "ADMIN"]),
+    throttle=FeedbackSubmitRateThrottle(),
+    summary="Submit or update analysis feedback",
+    description="Creates feedback (HTTP 201) or updates existing feedback (HTTP 200) for a completed claim owned by the authenticated user.",
+    openapi_extra={
+        "responses": {
+            429: {
+                "headers": {
+                    "Retry-After": {
+                        "description": "Seconds to wait before retrying.",
+                        "schema": {"type": "integer"},
+                    }
+                }
+            }
+        }
+    },
+)
+def submit_feedback_endpoint(request, payload: FeedbackCreateIn):
+    feedback, created = submit_claim_feedback(user=request.user, payload=payload)
+    status_code = 201 if created else 200
+    message = (
+        "Feedback submitted successfully."
+        if created
+        else "Feedback updated successfully."
+    )
+    return status_code, {
+        "success": True,
+        "message": message,
+        "data": feedback,
+    }
+
+
+@feedback_router.get(
+    "",
+    response={
+        200: FeedbackListOut,
+        401: ErrorResponse,
+        403: ErrorResponse,
+        422: ErrorResponse,
+    },
+    auth=RoleAuth(["USER", "ADMIN"]),
+    summary="Retrieve authenticated user feedback",
+    description="Returns feedback records submitted by the authenticated user for active claims. Optionally filters by claim_id.",
+)
+def get_user_feedback_endpoint(request, filters: Query[FeedbackFilterSchema]):
+    feedback_qs = list(get_user_feedback(user=request.user, claim_id=filters.claim_id))
+    return 200, {
+        "success": True,
+        "message": "Feedback retrieved successfully.",
+        "data": feedback_qs,
     }

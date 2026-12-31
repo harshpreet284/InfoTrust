@@ -191,6 +191,18 @@ class ClaimSubmitRateThrottle(BaseInfoTrustThrottle):
         return self.cache_format % {"scope": self.scope, "ident": ident}
 
 
+class FeedbackSubmitRateThrottle(BaseInfoTrustThrottle):
+    scope = "feedback_submit"
+    default_rate = "20/hour"
+
+    def get_cache_key(self, request: HttpRequest) -> str:
+        if getattr(request, "user", None) and request.user.is_authenticated:
+            ident = str(request.user.pk)
+        else:
+            ident = self.get_ident(request)
+        return self.cache_format % {"scope": self.scope, "ident": ident}
+
+
 class AnalysisStatusRateThrottle(BaseInfoTrustThrottle):
     """
     Deferred throttle class for future analysis milestone.

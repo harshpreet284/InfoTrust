@@ -6,7 +6,7 @@ from ninja import ModelSchema, Schema
 from pydantic import Field, field_validator, model_validator
 
 from analysis.models import Verdict
-from claims.models import Claim, ClaimStatus
+from claims.models import Claim, ClaimStatus, FeedbackType
 from shared.pagination import PaginationParamsSchema
 
 
@@ -395,3 +395,49 @@ class DashboardActivityOut(Schema):
     success: bool = True
     message: str = "Recent activity retrieved successfully."
     data: List[DashboardActivityItemSchema]
+
+
+# ---------------------------------------------------------------------------
+# Feedback API Schemas (FEEDBACK-001, FEEDBACK-002)
+# ---------------------------------------------------------------------------
+class FeedbackCreateIn(Schema):
+    claim_id: uuid.UUID = Field(..., description="Unique identifier of the claim.")
+    feedback_type: str = Field(
+        ...,
+        description="Feedback value: HELPFUL or NOT_HELPFUL.",
+        examples=["HELPFUL"],
+    )
+
+    @field_validator("feedback_type")
+    @classmethod
+    def validate_feedback_type(cls, v: str) -> str:
+        if v not in FeedbackType.values:
+            allowed = ", ".join(FeedbackType.values)
+            raise ValueError(f"Invalid feedback_type '{v}'. Allowed values: {allowed}")
+        return v
+
+
+class FeedbackItemOut(Schema):
+    id: int
+    claim_id: uuid.UUID
+    feedback_type: str
+    submitted_at: datetime
+
+
+class FeedbackSubmitOut(Schema):
+    success: bool = True
+    message: str = "Feedback submitted successfully."
+    data: FeedbackItemOut
+
+
+class FeedbackListOut(Schema):
+    success: bool = True
+    message: str = "Feedback retrieved successfully."
+    data: List[FeedbackItemOut]
+
+
+class FeedbackFilterSchema(Schema):
+    claim_id: Optional[uuid.UUID] = Field(
+        None,
+        description="Optional claim UUID to retrieve feedback for a specific claim.",
+    )

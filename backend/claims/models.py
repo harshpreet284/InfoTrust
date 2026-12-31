@@ -57,6 +57,7 @@ class ClaimFeedback(models.Model):
     )
     claim = models.ForeignKey(Claim, on_delete=models.CASCADE, related_name="feedback")
     feedback_type = models.CharField(max_length=20, choices=FeedbackType.choices)
+    submitted_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         constraints = [

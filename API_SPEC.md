@@ -2099,11 +2099,11 @@ Base Paths:
 
 ---
 
-# FEEDBACK-001 — Submit Analysis Feedback
+# FEEDBACK-001 — Submit or Update Analysis Feedback
 
 ## Purpose
 
-Allow a user to rate whether an AI-generated analysis was helpful.
+Allow an authenticated user to rate whether an analysis on their own completed claim was helpful, or update their existing rating.
 
 ---
 
@@ -2119,14 +2119,20 @@ POST
 
 ## Authentication
 
-Required
+Required (JWT Bearer token)
 
 ---
 
 ## Allowed Roles
 
-- User
-- Admin
+- User (own claims only)
+- Admin (own claims only — no admin ownership bypass)
+
+---
+
+## Rate Limit
+
+- `20 requests/hour/user` (keyed by authenticated user ID; returns HTTP `429` with `Retry-After` header when exceeded, or HTTP `503` on fail-closed cache error).
 
 ---
 
@@ -2135,7 +2141,7 @@ Required
 ```json
 {
   "claim_id": "uuid",
-  "feedback": "HELPFUL"
+  "feedback_type": "HELPFUL"
 }
 ```
 
@@ -2151,24 +2157,28 @@ NOT_HELPFUL
 
 ## Business Rules
 
-- One feedback per user per claim.
-- User must own the claim (unless Admin).
-- Feedback may be updated by submitting a new value.
-- Feedback can only be submitted after analysis status is **COMPLETED**.
+- One feedback record per user per claim (enforced by database `unique_user_claim_feedback` constraint).
+- Both `USER` and `ADMIN` roles may submit feedback only for claims they own.
+- Feedback can only be submitted after claim analysis status is **COMPLETED**.
+- First submission creates a record and returns **HTTP 201 Created**.
+- Subsequent submissions for the same user and claim update the existing record and return **HTTP 200 OK**.
+- `submitted_at` reflects the latest creation or update timestamp (`auto_now=True`).
 
 ---
 
 ## Success Response
 
-HTTP 201 Created
+HTTP **201 Created** (initial submission) or HTTP **200 OK** (update):
 
 ```json
 {
   "success": true,
   "message": "Feedback submitted successfully.",
   "data": {
+    "id": 1,
     "claim_id": "uuid",
-    "feedback": "HELPFUL"
+    "feedback_type": "HELPFUL",
+    "submitted_at": "2026-06-30T13:45:00Z"
   }
 }
 ```
@@ -2179,13 +2189,17 @@ HTTP 201 Created
 
 401 Unauthorized
 
-403 Forbidden
+403 Forbidden (unauthorized role or claim belongs to another user)
 
-404 Claim not found
+404 Claim not found (missing or soft-deleted claim)
 
-409 Feedback already exists (if updates are disabled)
+409 Conflict (claim analysis is not yet COMPLETED)
 
-422 Validation Error
+422 Validation Error (invalid UUID or feedback_type)
+
+429 Rate Limit Exceeded
+
+503 Service Unavailable (fail-closed throttle cache failure)
 
 ---
 
@@ -2193,7 +2207,7 @@ HTTP 201 Created
 
 ## Purpose
 
-Retrieve feedback previously submitted by the authenticated user.
+Retrieve feedback previously submitted by the authenticated user for active (non-deleted) claims.
 
 ---
 
@@ -2207,9 +2221,15 @@ GET
 
 ---
 
+## Optional Query Parameters
+
+- `claim_id`: UUID (filter feedback to a specific claim owned by the authenticated user)
+
+---
+
 ## Authentication
 
-Required
+Required (`USER` or `ADMIN`; strictly scoped to `request.user`)
 
 ---
 
@@ -2221,8 +2241,9 @@ Required
   "message": "Feedback retrieved successfully.",
   "data": [
     {
+      "id": 1,
       "claim_id": "uuid",
-      "feedback": "HELPFUL",
+      "feedback_type": "HELPFUL",
       "submitted_at": "2026-06-30T13:45:00Z"
     }
   ]
