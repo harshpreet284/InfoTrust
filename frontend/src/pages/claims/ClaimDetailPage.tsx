@@ -27,6 +27,7 @@ import {
   NarrativeActivityPanel,
   NarrativeActivityPanelSkeleton
 } from '../../features/analysis/NarrativeActivityPanel';
+import { FeedbackPanel } from '../../features/analysis/FeedbackPanel';
 import { normalizeApiError } from '../../lib/errors';
 import type { NormalizedApiError } from '../../lib/errors';
 import { ROUTES } from '../../lib/routes';
@@ -581,6 +582,8 @@ export function ClaimDetailPage() {
               {!narrativeLoading && !narrativeError && narrative && (
                 <NarrativeActivityPanel narrative={narrative} />
               )}
+
+              <FeedbackPanel claimId={trimmedClaimId} />
             </>
           )}
         </div>
