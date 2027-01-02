@@ -160,7 +160,7 @@ export function CredibilityTrendChart({ points, className }: CredibilityTrendCha
               {coords.length === 1 && (
                 <text
                   x={point.x}
-                  y={Math.max(PADDING_TOP + 12, point.y - 14)}
+                  y={point.y < PADDING_TOP + 26 ? point.y + 22 : point.y - 14}
                   textAnchor="middle"
                   fill="var(--foreground)"
                   fontSize={12}
@@ -209,25 +209,27 @@ export function CredibilityTrendChart({ points, className }: CredibilityTrendCha
       </div>
 
       {/* Screen-reader-accessible data table */}
-      <table className="sr-only">
-        <caption>Daily average credibility scores (UTC)</caption>
-        <thead>
-          <tr>
-            <th scope="col">Date (UTC)</th>
-            <th scope="col">Average score</th>
-            <th scope="col">Completed analyses</th>
-          </tr>
-        </thead>
-        <tbody>
-          {validPoints.map((point) => (
-            <tr key={point.date}>
-              <td>{point.date}</td>
-              <td>{point.average_score.toFixed(1)}</td>
-              <td>{point.count}</td>
+      <div className="sr-only">
+        <table>
+          <caption>Daily average credibility scores (UTC)</caption>
+          <thead>
+            <tr>
+              <th scope="col">Date (UTC)</th>
+              <th scope="col">Average score</th>
+              <th scope="col">Completed analyses</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {validPoints.map((point) => (
+              <tr key={point.date}>
+                <td>{point.date}</td>
+                <td>{point.average_score.toFixed(1)}</td>
+                <td>{point.count}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
