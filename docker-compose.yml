@@ -25,6 +25,7 @@ services:
     environment:
       - DATABASE_URL=postgres://user:password@postgres:5432/infotrust
       - MODEL_ARTIFACT_PATH=/app/InfoTrustModels/final_model_corrected
+      - NARRATIVE_MODEL_PATH=/app/InfoTrustModels/all-MiniLM-L6-v2
     depends_on:
       - postgres
 
